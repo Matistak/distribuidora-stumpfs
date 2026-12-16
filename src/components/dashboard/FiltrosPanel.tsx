@@ -4,6 +4,15 @@ import { FiltroSelect } from "@/components/dashboard/FiltroSelect";
 import { Input } from "@/components/ui/input";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { type Filtros, type OpcionesFiltro } from "@/lib/types";
+import type { MouseEvent } from "react";
+
+function abrirCalendario(event: MouseEvent<HTMLInputElement>) {
+  try {
+    event.currentTarget.showPicker?.();
+  } catch {
+    // Algunos navegadores no permiten showPicker; se mantiene el comportamiento nativo.
+  }
+}
 
 export function FiltrosPanel({
   filtros,
@@ -69,7 +78,8 @@ export function FiltrosPanel({
             type="date"
             value={filtrosEdicion.desde ?? ""}
             onChange={(event) => onChange("desde", event.target.value || filtrosEdicion.desde)}
-            className="h-10 w-full bg-background text-sm"
+            onClick={abrirCalendario}
+            className="h-10 w-full cursor-pointer bg-background text-sm"
             aria-label="Fecha desde"
           />
         </label>
@@ -79,7 +89,8 @@ export function FiltrosPanel({
             type="date"
             value={filtrosEdicion.hasta ?? ""}
             onChange={(event) => onChange("hasta", event.target.value || filtrosEdicion.hasta)}
-            className="h-10 w-full bg-background text-sm"
+            onClick={abrirCalendario}
+            className="h-10 w-full cursor-pointer bg-background text-sm"
             aria-label="Fecha hasta"
           />
         </label>
