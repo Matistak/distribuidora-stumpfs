@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { AUTH_ACTIVO } from "@/lib/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, RefreshCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -27,8 +28,10 @@ import {
 } from "@/lib/queries";
 
 export const Route = createFileRoute("/chat")({
-  beforeLoad: () => {
+  beforeLoad: ({ context }) => {
     if (APP_MODE !== "back") throw redirect({ to: "/" });
+    // El chat ejecuta un agente en el servidor: solo administradores.
+    if (AUTH_ACTIVO && context.usuario?.rol !== "admin") throw redirect({ to: "/" });
   },
   component: ChatPage,
 });

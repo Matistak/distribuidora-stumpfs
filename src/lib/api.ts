@@ -38,11 +38,10 @@ import type {
  *  GET    /api/vendedores             -> KPIs + resumen agregado por vendedor (query: fechas + vendedor + cliente)
  */
 
-export type AppMode = "mock" | "back";
+import { API_URL } from "./env";
+import { AuthError, authHeaders, CREDENCIALES, sesionNoAutorizada } from "./auth";
 
-export const APP_MODE: AppMode = import.meta.env["VITE_APP_MODE"] === "back" ? "back" : "mock";
-export const API_URL =
-  APP_MODE === "back" ? ((import.meta.env["VITE_API_URL"] as string | undefined) ?? "") : "";
+export { APP_MODE, API_URL, type AppMode } from "./env";
 export const backendConectado = () => API_URL.length > 0;
 
 export class ApiError extends Error {
@@ -52,13 +51,15 @@ export class ApiError extends Error {
     super(
       status >= 500
         ? "El servidor no pudo completar la solicitud. Intentá nuevamente."
-        : status === 401 || status === 403
-          ? "No tenés permisos para realizar esta acción."
-          : status === 404
-            ? "No se encontró la información solicitada."
-            : status === 400
-              ? "La solicitud no es válida. Revisá los filtros e intentá nuevamente."
-              : "No se pudo completar la solicitud. Intentá nuevamente.",
+        : status === 401
+          ? "Tu sesión expiró. Volvé a iniciar sesión."
+          : status === 403
+            ? "No tenés permisos para realizar esta acción."
+            : status === 404
+              ? "No se encontró la información solicitada."
+              : status === 400
+                ? "La solicitud no es válida. Revisá los filtros e intentá nuevamente."
+                : "No se pudo completar la solicitud. Intentá nuevamente.",
     );
     this.name = "ApiError";
     this.status = status;
@@ -75,7 +76,9 @@ export class NetworkError extends Error {
 }
 
 export function mensajeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError || error instanceof NetworkError) return error.message;
+  if (error instanceof ApiError || error instanceof NetworkError || error instanceof AuthError) {
+    return error.message;
+  }
   if (error instanceof Error && error.message === "El archivo no contiene filas") {
     return error.message;
   }
@@ -87,6 +90,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
+      credentials: CREDENCIALES,
       headers: {
         Accept: "application/json",
         // No declarar JSON en solicitudes sin cuerpo: Fastify rechaza un
@@ -94,6 +98,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
         ...(init?.body !== undefined && !(init.body instanceof FormData)
           ? { "Content-Type": "application/json" }
           : {}),
+        ...authHeaders(),
         ...(init?.headers ?? {}),
       },
     });
@@ -102,6 +107,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
+    if (res.status === 401) sesionNoAutorizada();
     // El cuerpo puede contener trazas, rutas y detalles internos del servidor.
     throw new ApiError(res.status);
   }
@@ -159,11 +165,18 @@ export function subirExcel(file: File, onProgress?: (pct: number) => void) {
   return new Promise<UploadResponse>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_URL}/api/uploads`);
+    xhr.withCredentials = false;
+    for (const [nombre, valor] of Object.entries(authHeaders()))
+      xhr.setRequestHeader(nombre, valor);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress((e.loaded / e.total) * 100);
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300
-        ? resolve(JSON.parse(xhr.responseText) as UploadResponse)
-        : reject(new ApiError(xhr.status));
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(JSON.parse(xhr.responseText) as UploadResponse);
+        return;
+      }
+      if (xhr.status === 401) sesionNoAutorizada();
+      reject(new ApiError(xhr.status));
+    };
     xhr.onerror = () => reject(new NetworkError());
     xhr.send(form);
   });

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Database, FileSpreadsheet } from "lucide-react";
 
@@ -8,8 +8,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUploadState } from "@/lib/use-upload-state";
 import { backendConectado, type UploadResponse } from "@/lib/api";
 import { invalidarDatosComerciales } from "@/lib/queries";
+import { AUTH_ACTIVO } from "@/lib/auth";
 
 export const Route = createFileRoute("/carga")({
+  // Con login, cargar datos es solo para administradores.
+  beforeLoad: ({ context }) => {
+    if (AUTH_ACTIVO && context.usuario?.rol !== "admin") throw redirect({ to: "/" });
+  },
   component: CargaPage,
 });
 

@@ -14,6 +14,8 @@ import { Route as CargaRouteImport } from './routes/carga'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as FacturasRouteImport } from './routes/facturas'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as UsuariosRouteImport } from './routes/usuarios'
 import { Route as VendedoresRouteImport } from './routes/vendedores'
 import { Route as VentasRouteImport } from './routes/ventas'
 import { Route as ClientesIndexRouteImport } from './routes/clientes.index'
@@ -44,6 +46,16 @@ const ClientesRoute = ClientesRouteImport.update({
 const FacturasRoute = FacturasRouteImport.update({
   id: '/facturas',
   path: '/facturas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsuariosRoute = UsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VendedoresRoute = VendedoresRouteImport.update({
@@ -83,6 +95,8 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/clientes': typeof ClientesRouteWithChildren
   '/facturas': typeof FacturasRoute
+  '/login': typeof LoginRoute
+  '/usuarios': typeof UsuariosRoute
   '/vendedores': typeof VendedoresRouteWithChildren
   '/ventas': typeof VentasRoute
   '/clientes/$cliente': typeof ClientesClienteRoute
@@ -95,6 +109,8 @@ export interface FileRoutesByTo {
   '/carga': typeof CargaRoute
   '/chat': typeof ChatRoute
   '/facturas': typeof FacturasRoute
+  '/login': typeof LoginRoute
+  '/usuarios': typeof UsuariosRoute
   '/ventas': typeof VentasRoute
   '/clientes/$cliente': typeof ClientesClienteRoute
   '/vendedores/$vendedor': typeof VendedoresVendedorRoute
@@ -108,6 +124,8 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/clientes': typeof ClientesRouteWithChildren
   '/facturas': typeof FacturasRoute
+  '/login': typeof LoginRoute
+  '/usuarios': typeof UsuariosRoute
   '/vendedores': typeof VendedoresRouteWithChildren
   '/ventas': typeof VentasRoute
   '/clientes/$cliente': typeof ClientesClienteRoute
@@ -123,6 +141,8 @@ export interface FileRouteTypes {
     | '/chat'
     | '/clientes'
     | '/facturas'
+    | '/login'
+    | '/usuarios'
     | '/vendedores'
     | '/ventas'
     | '/clientes/$cliente'
@@ -135,6 +155,8 @@ export interface FileRouteTypes {
     | '/carga'
     | '/chat'
     | '/facturas'
+    | '/login'
+    | '/usuarios'
     | '/ventas'
     | '/clientes/$cliente'
     | '/vendedores/$vendedor'
@@ -147,6 +169,8 @@ export interface FileRouteTypes {
     | '/chat'
     | '/clientes'
     | '/facturas'
+    | '/login'
+    | '/usuarios'
     | '/vendedores'
     | '/ventas'
     | '/clientes/$cliente'
@@ -161,6 +185,8 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   ClientesRoute: typeof ClientesRouteWithChildren
   FacturasRoute: typeof FacturasRoute
+  LoginRoute: typeof LoginRoute
+  UsuariosRoute: typeof UsuariosRoute
   VendedoresRoute: typeof VendedoresRouteWithChildren
   VentasRoute: typeof VentasRoute
 }
@@ -200,6 +226,20 @@ declare module '@tanstack/react-router' {
       path: '/facturas'
       fullPath: '/facturas'
       preLoaderRoute: typeof FacturasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/usuarios': {
+      id: '/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof UsuariosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vendedores': {
@@ -281,6 +321,8 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   ClientesRoute: ClientesRouteWithChildren,
   FacturasRoute: FacturasRoute,
+  LoginRoute: LoginRoute,
+  UsuariosRoute: UsuariosRoute,
   VendedoresRoute: VendedoresRouteWithChildren,
   VentasRoute: VentasRoute,
 }

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "./router";
 import { API_URL } from "./lib/api";
+import { SESION_KEY, registrarNoAutorizado } from "./lib/auth";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -21,6 +22,16 @@ const queryClient = new QueryClient({
   },
 });
 const router = getRouter(queryClient);
+
+// Si la API responde 401 (sesión vencida, cerrada o usuario desactivado) se
+// limpian los datos en memoria y se vuelve al login conservando el destino.
+registrarNoAutorizado(() => {
+  const { pathname, href } = router.state.location;
+  if (pathname === "/login") return;
+  queryClient.clear();
+  queryClient.setQueryData(SESION_KEY, null);
+  void router.navigate({ to: "/login", search: { redirect: href } });
+});
 
 // Necessary for TanStack Router SPA hydration
 // @ts-expect-error router is not typed for window

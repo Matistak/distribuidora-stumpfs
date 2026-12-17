@@ -1,4 +1,5 @@
 import { API_URL, ApiError, NetworkError, request } from "./api";
+import { authHeaders, CREDENCIALES, sesionNoAutorizada } from "./auth";
 
 /**
  * Cliente del chat con Codex (Etapa 3+).
@@ -162,9 +163,11 @@ export async function enviarMensajeChat(
   try {
     res = await fetch(`${API_URL}/api/chat/conversations/${id}/messages`, {
       method: "POST",
+      credentials: CREDENCIALES,
       headers: {
         Accept: "text/event-stream",
         "Content-Type": "application/json",
+        ...authHeaders(),
       },
       body: JSON.stringify({ message }),
       ...(signal ? { signal } : {}),
@@ -173,7 +176,10 @@ export async function enviarMensajeChat(
     throw new NetworkError();
   }
 
-  if (!res.ok) throw new ApiError(res.status);
+  if (!res.ok) {
+    if (res.status === 401) sesionNoAutorizada();
+    throw new ApiError(res.status);
+  }
   if (!res.body) throw new NetworkError();
 
   const reader = res.body.getReader();
