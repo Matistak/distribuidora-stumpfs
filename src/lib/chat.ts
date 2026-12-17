@@ -1,5 +1,11 @@
 import { API_URL, ApiError, NetworkError, request } from "./api";
-import { authHeaders, CREDENCIALES, sesionNoAutorizada } from "./auth";
+import {
+  authHeaders,
+  CREDENCIALES,
+  cuerpoError,
+  esSesionRequerida,
+  sesionNoAutorizada,
+} from "./auth";
 
 /**
  * Cliente del chat con Codex (Etapa 3+).
@@ -177,7 +183,10 @@ export async function enviarMensajeChat(
   }
 
   if (!res.ok) {
-    if (res.status === 401) sesionNoAutorizada();
+    if (esSesionRequerida(res.status, await cuerpoError(res))) {
+      sesionNoAutorizada();
+      throw new ApiError(401);
+    }
     throw new ApiError(res.status);
   }
   if (!res.body) throw new NetworkError();

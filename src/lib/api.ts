@@ -39,7 +39,14 @@ import type {
  */
 
 import { API_URL } from "./env";
-import { AuthError, authHeaders, CREDENCIALES, sesionNoAutorizada } from "./auth";
+import {
+  AuthError,
+  authHeaders,
+  CREDENCIALES,
+  cuerpoError,
+  esSesionRequerida,
+  sesionNoAutorizada,
+} from "./auth";
 
 export { APP_MODE, API_URL, type AppMode } from "./env";
 export const backendConectado = () => API_URL.length > 0;
@@ -107,8 +114,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
-    if (res.status === 401) sesionNoAutorizada();
-    // El cuerpo puede contener trazas, rutas y detalles internos del servidor.
+    // El cuerpo puede contener trazas o detalles internos: solo se mira `code`.
+    if (esSesionRequerida(res.status, await cuerpoError(res))) {
+      sesionNoAutorizada();
+      throw new ApiError(401);
+    }
     throw new ApiError(res.status);
   }
   return (await res.json()) as T;
@@ -174,7 +184,17 @@ export function subirExcel(file: File, onProgress?: (pct: number) => void) {
         resolve(JSON.parse(xhr.responseText) as UploadResponse);
         return;
       }
-      if (xhr.status === 401) sesionNoAutorizada();
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        // sin cuerpo JSON
+      }
+      if (esSesionRequerida(xhr.status, body)) {
+        sesionNoAutorizada();
+        reject(new ApiError(401));
+        return;
+      }
       reject(new ApiError(xhr.status));
     };
     xhr.onerror = () => reject(new NetworkError());

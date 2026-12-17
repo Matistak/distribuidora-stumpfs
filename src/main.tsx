@@ -23,7 +23,7 @@ const queryClient = new QueryClient({
 });
 const router = getRouter(queryClient);
 
-// Si la API responde 401 (sesión vencida, cerrada o usuario desactivado) se
+// Si la sesión ya no es válida (vencida, cerrada o usuario desactivado) se
 // limpian los datos en memoria y se vuelve al login conservando el destino.
 registrarNoAutorizado(() => {
   const { pathname, href } = router.state.location;

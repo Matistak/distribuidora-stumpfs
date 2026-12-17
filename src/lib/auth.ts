@@ -80,12 +80,38 @@ export const CREDENCIALES: RequestCredentials = "same-origin";
 
 let onNoAutorizado: (() => void) | null = null;
 
-/** main.tsx registra qué hacer cuando la API responde 401 (ir a /login). */
+/**
+ * El backend nunca responde 401: en el servidor, el basic auth de cPanel hace
+ * que cualquier 401 vuelva a abrir el diálogo de usuario/contraseña del
+ * navegador. "Falta sesión" llega como 403 con `code: "SESION_REQUERIDA"`.
+ */
+export const SESION_REQUERIDA = "SESION_REQUERIDA";
+
+/** true si una respuesta de error significa "no hay sesión válida". */
+export function esSesionRequerida(status: number, body: unknown): boolean {
+  return (
+    status === 403 &&
+    typeof body === "object" &&
+    body !== null &&
+    (body as { code?: unknown }).code === SESION_REQUERIDA
+  );
+}
+
+/** Lee el cuerpo JSON de un error sin fallar si no lo es. */
+export async function cuerpoError(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+/** main.tsx registra qué hacer cuando la sesión ya no es válida (ir a /login). */
 export function registrarNoAutorizado(handler: () => void) {
   onNoAutorizado = handler;
 }
 
-/** Llamado por la capa de API ante un 401. */
+/** Llamado por la capa de API cuando la sesión ya no es válida. */
 export function sesionNoAutorizada() {
   guardarToken(null);
   onNoAutorizado?.();
@@ -103,7 +129,7 @@ export class AuthError extends Error {
   }
 }
 
-/** En estas rutas un 401 es una respuesta esperada, no una sesión vencida. */
+/** En estas rutas "sin sesión" es una respuesta esperada, no una sesión vencida. */
 const RUTAS_SIN_REDIRECCION = new Set([
   "/api/auth/login",
   "/api/auth/setup",
@@ -133,17 +159,17 @@ export async function authRequest<T>(path: string, init?: RequestInit): Promise<
   }
 
   if (!res.ok) {
-    if (res.status === 401 && !RUTAS_SIN_REDIRECCION.has(path)) sesionNoAutorizada();
+    const body = await cuerpoError(res);
+    if (esSesionRequerida(res.status, body)) {
+      if (!RUTAS_SIN_REDIRECCION.has(path)) sesionNoAutorizada();
+      throw new AuthError(res.status, "Tu sesión expiró. Volvé a iniciar sesión.");
+    }
     let mensaje = "No se pudo completar la solicitud. Intentá nuevamente.";
-    if (res.status < 500) {
-      try {
-        const body = (await res.json()) as { error?: unknown };
-        if (typeof body.error === "string" && body.error) mensaje = body.error;
-      } catch {
-        // sin cuerpo JSON: mensaje genérico
-      }
-    } else {
+    if (res.status >= 500) {
       mensaje = "El servidor no pudo completar la solicitud. Intentá nuevamente.";
+    } else {
+      const error = (body as { error?: unknown } | null)?.error;
+      if (typeof error === "string" && error) mensaje = error;
     }
     throw new AuthError(res.status, mensaje);
   }
@@ -196,15 +222,13 @@ export const cambiarPassword = (actual: string, nueva: string) =>
 /** Sesión actual, o null si no hay sesión válida. */
 export async function obtenerSesion(): Promise<SesionActual | null> {
   if (MODO_SESION === "bearer" && !leerToken()) return null;
-  try {
-    return await authRequest<SesionActual>("/api/auth/me");
-  } catch (error) {
-    if (error instanceof AuthError && error.status === 401) {
-      guardarToken(null);
-      return null;
-    }
-    throw error;
+  // Sin sesión, /api/auth/me responde 200 con `user: null`.
+  const sesion = await authRequest<{ user: Usuario | null; authEnabled: boolean }>("/api/auth/me");
+  if (!sesion.user) {
+    guardarToken(null);
+    return null;
   }
+  return { user: sesion.user, authEnabled: sesion.authEnabled };
 }
 
 export const SESION_KEY = ["auth", "sesion"] as const;
